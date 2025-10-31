@@ -1,0 +1,81 @@
+import matplotlib.pyplot as plt
+import pandas as pd
+
+# -------------------------------
+# Scenario Setup
+# -------------------------------
+fair_price = 40
+threshold = fair_price * 1.2   # 20% above fair
+initial_bid = 20
+initial_ask = 80
+restore_ask = 100
+
+# Data storage
+trades = []
+orderbook = []
+
+# Initial state
+orderbook.append({"time": 0, "bid": initial_bid, "ask": initial_ask, "note": "Algo passive quotes"})
+
+# Step 1: Human enters
+trades.append({"time": 1, "actor": "Human", "side": "Buy", "price": 21, "note": "Human enters market"})
+
+# Step 2: Algo reacts — becomes aggressive buyer
+algo_prices = [22, 25, 30, 35, 40, 44, 46, 48, 50]
+time = 2
+for price in algo_prices:
+    trades.append({"time": time, "actor": "Algo", "side": "Buy", "price": price, "note": "Algo buying"})
+    time += 1
+    if price >= threshold:
+        # Step 3: Normal buyer enters at 20% above fair
+        trades.append({"time": time, "actor": "Normal Buyer", "side": "Buy", "price": threshold,
+                       "note": "Normal buyer buys 20% above fair"})
+        time += 1
+        # Step 4: Algo sells into the buyer
+        trades.append({"time": time, "actor": "Algo", "side": "Sell", "price": threshold,
+                       "note": "Algo sells to normal buyer"})
+        # Step 5: Algo resets market
+        orderbook.append({"time": time, "bid": initial_bid, "ask": restore_ask, "note": "Algo resets quotes"})
+        break
+
+# -------------------------------
+# Convert to DataFrame for clarity
+# -------------------------------
+df_trades = pd.DataFrame(trades)
+df_orderbook = pd.DataFrame(orderbook)
+
+# PnL for Normal Buyer
+normal_buy = df_trades[df_trades["actor"] == "Normal Buyer"]["price"].iloc[0]
+current_mid = (initial_bid + restore_ask) / 2
+pnl = (current_mid - normal_buy)
+print("Normal Buyer bought at:", normal_buy)
+print("Current mid price:", current_mid)
+print("Mark-to-market P&L:", round(pnl, 2), "(Loss)" if pnl < 0 else "(Profit)")
+
+# -------------------------------
+# Visualization
+# -------------------------------
+plt.figure(figsize=(10,5))
+plt.plot(df_trades["time"], df_trades["price"], marker='o', label="Trade Price")
+
+for _, row in df_trades.iterrows():
+    plt.annotate(f"{row['actor']} ({row['side']})",
+                 (row["time"], row["price"]),
+                 textcoords="offset points", xytext=(0,8), ha='center', fontsize=8)
+
+plt.axhline(y=fair_price, color='green', linestyle='--', label='Fair Price (₹40)')
+plt.axhline(y=threshold, color='red', linestyle='--', label='20% Above Fair (₹48)')
+
+plt.title("Simulation of Non-Liquid Option Manipulated by Algo")
+plt.xlabel("Time Step")
+plt.ylabel("Trade Price")
+plt.legend()
+plt.grid(True)
+plt.show()
+
+# Display tables
+print("\n--- Trade Log ---")
+print(df_trades.to_string(index=False))
+
+print("\n--- Orderbook Snapshots ---")
+print(df_orderbook.to_string(index=False))
